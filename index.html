@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Накормить весь город 🍕</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: 100vh;
+  font-family: 'Arial Black', 'Arial Bold', Arial, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: #000;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* ── Matrix rain canvas ── */
+#matrix-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ── Scanlines overlay ── */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.18) 2px,
+    rgba(0,0,0,0.18) 4px
+  );
+}
+
+/* ── Confetti canvas ── */
+#confetti-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 200;
+}
+
+/* ── Card ── */
+.card {
+  position: relative;
+  z-index: 10;
+  background: rgba(10, 6, 20, 0.88);
+  border: 2px solid rgba(255, 80, 80, 0.35);
+  border-radius: 20px;
+  padding: 36px 28px 30px;
+  max-width: 500px;
+  width: 100%;
+  box-shadow:
+    0 0 40px rgba(255, 50, 50, 0.18),
+    0 0 80px rgba(180, 0, 255, 0.12),
+    inset 0 0 40px rgba(0,0,0,0.5);
+  text-align: center;
+  backdrop-filter: blur(6px);
+}
+
+/* ── Glitch title ── */
+h1 {
+  font-size: 1.75rem;
+  color: #fff;
+  margin-bottom: 4px;
+  line-height: 1.15;
+  position: relative;
+  display: inline-block;
+  animation: glitch 4s infinite;
+}
+
+h1::before, h1::after {
+  content: attr(data-text);
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%;
+  overflow: hidden;
+  opacity: 0.75;
+}
+h1::before {
+  color: #ff003c;
+  animation: glitch-top 4s infinite;
+  clip-path: polygon(0 0, 100% 0, 100% 35%, 0 35%);
+}
+h1::after {
+  color: #00f0ff;
+  animation: glitch-bot 4s infinite;
+  clip-path: polygon(0 65%, 100% 65%, 100% 100%, 0 100%);
+}
+
+@keyframes glitch {
+  0%,90%,100% { transform: none; }
+  91%          { transform: skewX(-1deg) translateX(2px); }
+  93%          { transform: skewX(1deg) translateX(-2px); }
+  95%          { transform: none; }
+}
+@keyframes glitch-top {
+  0%,90%,100% { transform: none; opacity: 0; }
+  91%          { transform: translateX(-3px); opacity: 0.7; }
+  93%          { transform: translateX(3px); opacity: 0.7; }
+  95%          { transform: none; opacity: 0; }
+}
+@keyframes glitch-bot {
+  0%,90%,100% { transform: none; opacity: 0; }
+  92%          { transform: translateX(3px); opacity: 0.6; }
+  94%          { transform: translateX(-2px); opacity: 0.6; }
+  96%          { transform: none; opacity: 0; }
+}
+
+.subtitle {
+  font-size: 0.84rem;
+  color: rgba(255,255,255,0.4);
+  font-weight: normal;
+  margin-bottom: 24px;
+  font-family: 'Courier New', monospace;
+}
+
+/* ── Mode toggle ── */
+.toggle-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 16px;
+  padding: 10px 16px;
+}
+
+.toggle-label {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: rgba(255,255,255,0.25);
+  cursor: pointer;
+  transition: color .25s, transform .25s, text-shadow .25s;
+  user-select: none;
+}
+.toggle-label.active {
+  color: #ff4d4d;
+  text-shadow: 0 0 12px rgba(255,77,77,0.7);
+  transform: scale(1.08);
+}
+.toggle-label.active.coffee {
+  color: #b388ff;
+  text-shadow: 0 0 12px rgba(179,136,255,0.7);
+}
+
+.toggle { position: relative; width: 52px; height: 26px; cursor: pointer; }
+.toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+.toggle-slider {
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, #ff4d4d, #ff8800);
+  border-radius: 26px;
+  transition: background .35s;
+  box-shadow: 0 0 8px rgba(255,77,77,0.5);
+}
+.toggle-slider::before {
+  content: '';
+  position: absolute;
+  width: 20px; height: 20px;
+  left: 3px; top: 3px;
+  background: white;
+  border-radius: 50%;
+  transition: transform .3s cubic-bezier(.34,1.56,.64,1);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+}
+.toggle input:checked + .toggle-slider {
+  background: linear-gradient(135deg, #7c3aed, #b388ff);
+  box-shadow: 0 0 8px rgba(179,136,255,0.5);
+}
+.toggle input:checked + .toggle-slider::before { transform: translateX(26px); }
+
+/* ── Inputs ── */
+.city-row { display: flex; gap: 8px; margin-bottom: 12px; }
+.city-row input { flex: 1; }
+
+.btn-random {
+  flex-shrink: 0;
+  width: 52px; height: 52px;
+  border: 1px solid rgba(255,200,0,0.4);
+  border-radius: 14px;
+  background: rgba(255,200,0,0.08);
+  font-size: 1.4rem;
+  cursor: pointer;
+  transition: transform .18s, background .18s, box-shadow .18s;
+  box-shadow: 0 0 12px rgba(255,200,0,0.2);
+  display: flex; align-items: center; justify-content: center;
+}
+.btn-random:hover {
+  background: rgba(255,200,0,0.18);
+  box-shadow: 0 0 20px rgba(255,200,0,0.4);
+  transform: rotate(25deg);
+}
+
+input[type="text"], input[type="number"] {
+  width: 100%;
+  padding: 14px 18px;
+  border: 1.5px solid rgba(255,255,255,0.1);
+  border-radius: 14px;
+  font-size: 1.05rem;
+  font-family: 'Courier New', monospace;
+  font-weight: 700;
+  color: #fff;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+  background: rgba(255,255,255,0.05);
+  height: 52px;
+  caret-color: #ff4d4d;
+}
+input[type="text"]:focus, input[type="number"]:focus {
+  border-color: rgba(255,77,77,0.7);
+  box-shadow: 0 0 16px rgba(255,77,77,0.2);
+  background: rgba(255,255,255,0.07);
+}
+input::placeholder { color: rgba(255,255,255,0.25); }
+
+.fallback-group { display: none; margin-bottom: 12px; animation: fadeIn .3s ease; }
+.fallback-group.visible { display: block; }
+.fallback-label {
+  font-size: 0.78rem; color: rgba(255,255,255,0.3); margin-bottom: 6px;
+  display: block; text-align: left; font-weight: normal; font-family: 'Courier New', monospace;
+}
+
+/* ── Main button ── */
+.btn {
+  width: 100%; padding: 16px; border: none; border-radius: 14px;
+  font-size: 1.15rem; font-family: inherit; font-weight: 900; cursor: pointer;
+  background: linear-gradient(135deg, #ff2d2d 0%, #ff8800 100%);
+  color: white; letter-spacing: 0.4px;
+  transition: transform .15s, box-shadow .15s;
+  box-shadow: 0 0 24px rgba(255,45,45,0.5), 0 4px 16px rgba(0,0,0,0.4);
+  margin-top: 4px; position: relative; overflow: hidden;
+}
+.btn::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(rgba(255,255,255,0.1), transparent);
+}
+.btn:hover  { transform: translateY(-3px); box-shadow: 0 0 36px rgba(255,45,45,0.7), 0 8px 24px rgba(0,0,0,0.5); }
+.btn:active { transform: translateY(0); }
+.btn.coffee-mode {
+  background: linear-gradient(135deg, #7c3aed 0%, #b388ff 100%);
+  box-shadow: 0 0 24px rgba(124,58,237,0.5), 0 4px 16px rgba(0,0,0,0.4);
+}
+.btn.coffee-mode:hover { box-shadow: 0 0 36px rgba(124,58,237,0.7), 0 8px 24px rgba(0,0,0,0.5); }
+
+/* ── Attempts ── */
+.attempts {
+  font-size: 0.7rem; color: rgba(255,255,255,0.22);
+  font-weight: normal; margin-top: 10px; letter-spacing: 0.3px;
+  font-family: 'Courier New', monospace;
+}
+.attempts span { color: #ff4d4d; font-weight: 800; }
+
+/* ── Result ── */
+.result-area { margin-top: 24px; display: none; animation: fadeIn .5s ease; }
+.result-area.visible { display: block; }
+
+.emoji-shower {
+  font-size: 2rem; letter-spacing: 3px;
+  min-height: 48px; margin-bottom: 4px; line-height: 1.3;
+}
+
+.result-number {
+  font-size: clamp(2.4rem, 9vw, 3.6rem);
+  font-weight: 900;
+  color: #ff4d4d;
+  text-shadow: 0 0 20px rgba(255,77,77,0.6), 0 0 40px rgba(255,77,77,0.3);
+  line-height: 1; letter-spacing: -1px;
+  min-height: 4rem; word-break: break-all;
+  font-family: 'Courier New', monospace;
+  animation: numGlow 2s ease infinite;
+}
+.result-number.coffee-num {
+  color: #b388ff;
+  text-shadow: 0 0 20px rgba(179,136,255,0.6), 0 0 40px rgba(179,136,255,0.3);
+}
+@keyframes numGlow {
+  0%,100% { text-shadow: 0 0 20px rgba(255,77,77,0.6), 0 0 40px rgba(255,77,77,0.3); }
+  50%      { text-shadow: 0 0 30px rgba(255,77,77,0.9), 0 0 60px rgba(255,77,77,0.5); }
+}
+
+.result-label {
+  font-size: 0.88rem; color: rgba(255,255,255,0.45);
+  font-weight: normal; margin-top: 6px;
+  font-family: 'Courier New', monospace;
+}
+
+/* ── Comparison grid ── */
+.comparisons {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 8px; margin-top: 14px;
+}
+.comp-card {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,77,77,0.2);
+  border-radius: 14px; padding: 13px 10px 11px;
+  font-size: 0.76rem; color: rgba(255,255,255,0.4);
+  font-weight: normal; line-height: 1.4; text-align: left;
+  animation: fadeIn .45s ease both;
+  font-family: 'Courier New', monospace;
+}
+.comp-card.coffee-comp { border-color: rgba(179,136,255,0.25); }
+.comp-card .ci { font-size: 1.3rem; display: block; margin-bottom: 3px; }
+.comp-card .cv { font-size: 0.88rem; font-weight: 900; color: #ff6b6b; display: block; font-family: inherit; }
+.comp-card.coffee-comp .cv { color: #b388ff; }
+.comp-card .ct { display: block; margin-top: 1px; }
+
+/* ── Action buttons ── */
+.actions { display: flex; gap: 8px; margin-top: 12px; }
+.btn-share, .btn-reset-hist {
+  flex: 1; padding: 11px 8px;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 12px; font-size: 0.8rem; font-family: inherit; font-weight: 800;
+  cursor: pointer; background: rgba(255,255,255,0.04); color: rgba(255,255,255,0.35);
+  transition: border-color .2s, color .2s, box-shadow .2s, transform .15s;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+}
+.btn-share:hover      { border-color: rgba(255,77,77,0.5); color: #ff6b6b; box-shadow: 0 0 12px rgba(255,77,77,0.2); transform: translateY(-1px); }
+.btn-reset-hist:hover { border-color: rgba(255,255,255,0.2); color: rgba(255,255,255,0.6); transform: translateY(-1px); }
+
+/* ── Toast ── */
+.toast {
+  position: fixed; bottom: 28px; left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: #111; border: 1px solid rgba(255,77,77,0.4);
+  color: #ff6b6b; padding: 11px 22px; border-radius: 100px;
+  font-size: 0.85rem; font-family: 'Courier New', monospace; font-weight: 700;
+  z-index: 999; transition: transform .35s cubic-bezier(.34,1.56,.64,1);
+  white-space: nowrap; pointer-events: none;
+  box-shadow: 0 0 20px rgba(255,77,77,0.3);
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+/* ── History ── */
+.history { margin-top: 16px; border-top: 1px solid rgba(255,255,255,0.07); padding-top: 14px; display: none; }
+.history.visible { display: block; }
+.history-title {
+  font-size: 0.68rem; color: rgba(255,255,255,0.2); margin-bottom: 8px;
+  font-weight: normal; text-transform: uppercase; letter-spacing: 1.5px;
+  font-family: 'Courier New', monospace;
+}
+.history-list { display: flex; flex-direction: column; gap: 6px; }
+.history-item {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 10px; padding: 8px 12px;
+  font-size: 0.78rem; color: rgba(255,255,255,0.3); text-align: left;
+  display: flex; justify-content: space-between; align-items: center;
+  font-weight: normal; font-family: 'Courier New', monospace;
+}
+.history-item strong { color: rgba(255,255,255,0.6); font-weight: 800; font-size: 0.83rem; }
+
+/* ── Paywall ── */
+.paywall {
+  display: none; margin-top: 24px;
+  background: rgba(255,30,30,0.06);
+  border: 2px dashed rgba(255,77,77,0.35);
+  border-radius: 20px; padding: 26px 20px;
+  animation: fadeIn .4s ease;
+}
+.paywall.visible { display: block; }
+.paywall-emoji { font-size: 3rem; }
+.paywall h2 { font-size: 1.15rem; color: #ff4d4d; margin: 10px 0 8px; text-shadow: 0 0 12px rgba(255,77,77,0.5); }
+.paywall p { font-size: 0.85rem; color: rgba(255,255,255,0.3); font-weight: normal; margin-bottom: 18px; line-height: 1.6; font-family: 'Courier New', monospace; }
+.btn-pay {
+  background: linear-gradient(135deg, #ff2d2d, #c0392b);
+  color: white; border: none; border-radius: 14px;
+  padding: 14px 28px; font-size: 1rem; font-family: inherit; font-weight: 900;
+  cursor: pointer; box-shadow: 0 0 20px rgba(255,45,45,0.4); transition: transform .15s;
+}
+.btn-pay:hover { transform: translateY(-2px); }
+
+/* ── Animations ── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes popIn {
+  0%   { transform: scale(0) rotate(-25deg); opacity: 0; }
+  65%  { transform: scale(1.28) rotate(8deg); }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+.emoji-item {
+  display: inline-block;
+  animation: popIn .48s cubic-bezier(.34,1.56,.64,1) forwards;
+  opacity: 0;
+}
+
+@media (max-width: 420px) {
+  .card { padding: 26px 16px; }
+  .comparisons { grid-template-columns: 1fr; }
+  h1 { font-size: 1.45rem; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="matrix-canvas"></canvas>
+<canvas id="confetti-canvas"></canvas>
+
+<div class="card">
+  <h1 data-text="Накормить весь город? 🏙️">Накормить весь город? 🏙️</h1>
+  <p class="subtitle">// вводи город → получай цифры</p>
+
+  <div class="toggle-wrap">
+    <span class="toggle-label active" id="label-pizza">🍕 Пицца</span>
+    <label class="toggle">
+      <input type="checkbox" id="mode-toggle">
+      <span class="toggle-slider"></span>
+    </label>
+    <span class="toggle-label" id="label-coffee">Кофе ☕</span>
+  </div>
+
+  <div class="city-row">
+    <input type="text" id="city-input" placeholder="Введи свой город" list="cities-list" autocomplete="off">
+    <datalist id="cities-list"></datalist>
+    <button class="btn-random" id="btn-random" title="Случайный город">🎲</button>
+  </div>
+
+  <div class="fallback-group" id="fallback-group">
+    <label class="fallback-label">// города нет в базе — введи население вручную:</label>
+    <input type="number" id="manual-pop" placeholder="Сколько человек живёт?" min="1" max="100000000">
+  </div>
+
+  <button class="btn" id="calc-btn">Посчитать! 🚀</button>
+  <p class="attempts" id="attempts-text"></p>
+
+  <div class="result-area" id="result-area">
+    <div class="emoji-shower" id="emoji-shower"></div>
+    <div class="result-number" id="result-number">0</div>
+    <div class="result-label" id="result-label"></div>
+    <div class="comparisons" id="comparisons"></div>
+    <div class="actions">
+      <button class="btn-share" id="btn-share">📋 Скопировать</button>
+      <button class="btn-reset-hist" id="btn-reset">🔄 Сброс</button>
+    </div>
+  </div>
+
+  <div class="paywall" id="paywall">
+    <div class="paywall-emoji">😅</div>
+    <h2>Бесплатные попытки закончились!</h2>
+    <p>// Ты уже использовал все 3 бесплатных расчёта.<br>Хочешь считать дальше?</p>
+    <button class="btn-pay" id="pay-btn">Получить доступ 🔓</button>
+  </div>
+
+  <div class="history" id="history">
+    <div class="history-title">// последние расчёты</div>
+    <div class="history-list" id="history-list"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Реалистичные числа населения (не круглые) ──
+const CITIES = {
+  "Алматы":               1_847_392,
+  "Астана":               1_136_842,
+  "Шымкент":              1_084_337,
+  "Актобе":                 512_671,
+  "Тараз":                  381_228,
+  "Павлодар":               342_594,
+  "Семей":                  333_817,
+  "Уральск":                318_443,
+  "Усть-Каменогорск":       305_789,
+  "Атырау":                 274_928,
+  "Кызылорда":              271_344,
+  "Костанай":               225_137,
+  "Петропавловск":          217_864,
+  "Туркестан":              196_251,
+  "Темиртау":               178_993,
+  "Талдыкорган":            168_447,
+  "Кокшетау":               148_629,
+  "Экибастуз":              123_714,
+  "Рудный":                 108_936,
+  "Жезказган":               89_224,
+  "Москва":              12_473_926,
+  "Санкт-Петербург":      5_601_147,
+  "Новосибирск":          1_633_595,
+  "Екатеринбург":         1_493_749,
+  "Казань":               1_257_391,
+  "Нижний Новгород":      1_228_184,
+  "Самара":               1_163_428,
+  "Уфа":                  1_144_809,
+  "Омск":                 1_129_281,
+  "Челябинск":            1_113_637,
+  "Ташкент":              2_571_464,
+  "Минск":                1_982_444,
+  "Киев":                 2_907_817,
+};
+
+const MAX_FREE = 3;
+const LS_KEY   = "freeAttemptsUsed";
+const LS_HIST  = "calcHistory";
+
+let isCoffeeMode  = false;
+let currentResult = 0;
+let currentCity   = '';
+
+// ── Matrix rain ──
+(function initMatrix() {
+  const canvas = document.getElementById('matrix-canvas');
+  const ctx    = canvas.getContext('2d');
+  const chars  = '🍕☕🍕☕🍕☕01アイウエオカキクケコ';
+  const charArr = [...'01アイウエオカキクケコ01🍕☕'];
+  let cols, drops;
+
+  function resize() {
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+    cols  = Math.floor(canvas.width / 18);
+    drops = Array.from({ length: cols }, () => Math.random() * -50);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  function draw() {
+    ctx.fillStyle = 'rgba(0,0,0,0.055)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.font = '14px monospace';
+
+    drops.forEach((y, i) => {
+      const ch = charArr[Math.floor(Math.random() * charArr.length)];
+      const x  = i * 18;
+      // Gradient: bright head, fading trail
+      const brightness = Math.random() > 0.92 ? '255,255,255' : '0,220,80';
+      ctx.fillStyle = `rgba(${brightness}, ${Math.random() > 0.92 ? 1 : 0.7})`;
+      ctx.fillText(ch, x, y * 18);
+      if (y * 18 > canvas.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i] += 0.55;
+    });
+  }
+  setInterval(draw, 45);
+})();
+
+// ── Datalist ──
+const datalist = document.getElementById('cities-list');
+Object.keys(CITIES).forEach(city => {
+  const o = document.createElement('option');
+  o.value = city;
+  datalist.appendChild(o);
+});
+
+// ── Toggle ──
+const toggle    = document.getElementById('mode-toggle');
+const lblPizza  = document.getElementById('label-pizza');
+const lblCoffee = document.getElementById('label-coffee');
+const calcBtn   = document.getElementById('calc-btn');
+
+toggle.addEventListener('change', () => {
+  isCoffeeMode = toggle.checked;
+  lblPizza.classList.toggle('active', !isCoffeeMode);
+  lblCoffee.classList.toggle('active', isCoffeeMode);
+  lblCoffee.classList.toggle('coffee', isCoffeeMode);
+  calcBtn.classList.toggle('coffee-mode', isCoffeeMode);
+  hideResult();
+});
+
+// ── City input ──
+const cityInput   = document.getElementById('city-input');
+const fallbackGrp = document.getElementById('fallback-group');
+const manualPop   = document.getElementById('manual-pop');
+
+cityInput.addEventListener('input', () => {
+  const v = cityInput.value.trim();
+  fallbackGrp.classList.toggle('visible', v.length > 0 && CITIES[v] === undefined);
+  if (!v || CITIES[v] !== undefined) manualPop.value = '';
+  hideResult();
+});
+cityInput.addEventListener('focus', () => { cityInput.style.borderColor = ''; cityInput.style.boxShadow = ''; });
+
+// ── Random city ──
+document.getElementById('btn-random').addEventListener('click', () => {
+  const keys = Object.keys(CITIES);
+  cityInput.value = keys[Math.floor(Math.random() * keys.length)];
+  fallbackGrp.classList.remove('visible');
+  manualPop.value = '';
+  hideResult();
+  cityInput.style.borderColor = 'rgba(255,200,0,0.6)';
+  cityInput.style.boxShadow   = '0 0 14px rgba(255,200,0,0.25)';
+  setTimeout(() => { cityInput.style.borderColor = ''; cityInput.style.boxShadow = ''; }, 800);
+});
+
+// ── Attempts ──
+const getUsed = () => parseInt(localStorage.getItem(LS_KEY) || '0', 10);
+const addUsed = () => { const n = getUsed() + 1; localStorage.setItem(LS_KEY, n); return n; };
+
+function updateAttemptsText() {
+  const used = getUsed(), left = Math.max(0, MAX_FREE - used);
+  document.getElementById('attempts-text').innerHTML = used >= MAX_FREE
+    ? '// бесплатные попытки исчерпаны'
+    : `// осталось попыток: <span>${left}</span>`;
+}
+updateAttemptsText();
+
+function hideResult() {
+  document.getElementById('result-area').classList.remove('visible');
+  document.getElementById('paywall').classList.remove('visible');
+}
+
+// ── Number animation ──
+function animateNum(el, to, duration) {
+  const start = performance.now();
+  (function tick(now) {
+    const p    = Math.min((now - start) / duration, 1);
+    const ease = 1 - Math.pow(1 - p, 4);
+    el.textContent = Math.round(to * ease).toLocaleString('ru-RU');
+    if (p < 1) requestAnimationFrame(tick);
+    else el.textContent = to.toLocaleString('ru-RU');
+  })(performance.now());
+}
+
+// ── Emoji shower ──
+function showEmojis(emoji, count) {
+  const shower = document.getElementById('emoji-shower');
+  shower.innerHTML = '';
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement('span');
+    s.className     = 'emoji-item';
+    s.textContent   = emoji;
+    s.style.animationDelay = (i * 65) + 'ms';
+    shower.appendChild(s);
+  }
+}
+
+// ── Comparison cards ──
+function buildComparisons(result, coffee) {
+  const el = document.getElementById('comparisons');
+  el.innerHTML = '';
+  let cards;
+  if (!coffee) {
+    cards = [
+      { i:'🗼', v: Math.round(result * 0.03 / 1000).toLocaleString('ru-RU') + ' км',  t:'высота башни из пицц' },
+      { i:'⚽', v: Math.round(result * 0.07 / 105).toLocaleString('ru-RU'),             t:'футбольных полей покрыто' },
+      { i:'🐘', v: Math.round(result * 0.5 / 5000).toLocaleString('ru-RU'),             t:'слонов весят столько же' },
+      { i:'🍞', v: Math.round(result / 8).toLocaleString('ru-RU') + ' кг',             t:'теста нужно замесить' },
+    ];
+  } else {
+    const lit = Math.round(result * 0.3);
+    cards = [
+      { i:'🗼', v: Math.round(result * 0.09 / 1000).toLocaleString('ru-RU') + ' км', t:'высота башни из стаканчиков' },
+      { i:'🏊', v: (lit / 2500000).toFixed(3),                                        t:'олимпийских бассейна' },
+      { i:'🛁', v: Math.round(lit / 300).toLocaleString('ru-RU'),                     t:'ванн заполнить кофе' },
+      { i:'💧', v: lit.toLocaleString('ru-RU') + ' л',                                t:'литров кофе всего' },
+    ];
+  }
+  cards.forEach((c, i) => {
+    const d = document.createElement('div');
+    d.className = 'comp-card' + (coffee ? ' coffee-comp' : '');
+    d.style.animationDelay = (i * 90 + 300) + 'ms';
+    d.innerHTML = `<span class="ci">${c.i}</span><span class="cv">${c.v}</span><span class="ct">${c.t}</span>`;
+    el.appendChild(d);
+  });
+}
+
+// ── History ──
+function saveHistory(city, result, coffee) {
+  let h = JSON.parse(localStorage.getItem(LS_HIST) || '[]');
+  h.unshift({ city, result, coffee });
+  localStorage.setItem(LS_HIST, JSON.stringify(h.slice(0, 3)));
+}
+function renderHistory() {
+  const h    = JSON.parse(localStorage.getItem(LS_HIST) || '[]');
+  const wrap = document.getElementById('history');
+  const list = document.getElementById('history-list');
+  if (!h.length) { wrap.classList.remove('visible'); return; }
+  wrap.classList.add('visible');
+  list.innerHTML = h.map(e =>
+    `<div class="history-item">
+      <span>${e.coffee ? '☕' : '🍕'} ${e.city}</span>
+      <strong>${e.result.toLocaleString('ru-RU')}</strong>
+    </div>`
+  ).join('');
+}
+renderHistory();
+
+// ── Toast ──
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// ── Share ──
+document.getElementById('btn-share').addEventListener('click', () => {
+  const unit = isCoffeeMode ? 'чашек кофе' : 'пицц';
+  navigator.clipboard
+    .writeText(`Чтобы накормить ${currentCity}, нужно ${currentResult.toLocaleString('ru-RU')} ${unit}! ${isCoffeeMode ? '☕' : '🍕'}`)
+    .then(()  => toast('Скопировано! 🎉'))
+    .catch(() => toast('Не удалось 😕'));
+});
+
+// ── Reset ──
+document.getElementById('btn-reset').addEventListener('click', () => {
+  localStorage.removeItem(LS_KEY);
+  localStorage.removeItem(LS_HIST);
+  renderHistory();
+  updateAttemptsText();
+  hideResult();
+  toast('Сброшено 🔄');
+});
+
+// ── Confetti ──
+const cCanvas = document.getElementById('confetti-canvas');
+const cCtx    = cCanvas.getContext('2d');
+let pieces    = [];
+
+function launchConfetti() {
+  cCanvas.width  = window.innerWidth;
+  cCanvas.height = window.innerHeight;
+  const cols = ['#ff2d2d','#ff8800','#b388ff','#00f0ff','#00e676','#ffea00'];
+  pieces = Array.from({ length: 90 }, () => ({
+    x: Math.random() * cCanvas.width,
+    y: -10 - Math.random() * 120,
+    r: 4 + Math.random() * 6,
+    color: cols[Math.floor(Math.random() * cols.length)],
+    vx: (Math.random() - 0.5) * 4.5,
+    vy: 2.5 + Math.random() * 4,
+    spin: (Math.random() - 0.5) * 0.22,
+    angle: Math.random() * Math.PI * 2,
+    rect: Math.random() > 0.5,
+    life: 1,
+  }));
+  (function draw() {
+    cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+    pieces = pieces.filter(p => p.life > 0);
+    pieces.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.1;
+      p.angle += p.spin; p.life -= 0.007;
+      cCtx.save();
+      cCtx.globalAlpha = p.life;
+      cCtx.fillStyle   = p.color;
+      cCtx.shadowColor = p.color;
+      cCtx.shadowBlur  = 6;
+      cCtx.translate(p.x, p.y);
+      cCtx.rotate(p.angle);
+      if (p.rect) cCtx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r);
+      else { cCtx.beginPath(); cCtx.arc(0, 0, p.r, 0, Math.PI * 2); cCtx.fill(); }
+      cCtx.restore();
+    });
+    if (pieces.length) requestAnimationFrame(draw);
+    else cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+  })();
+}
+
+window.addEventListener('resize', () => {
+  cCanvas.width  = window.innerWidth;
+  cCanvas.height = window.innerHeight;
+});
+
+// ── Calculate ──
+// Коэффициент чуть случайный, чтобы число не было круглым
+function getCoeff(base) {
+  return base + (Math.random() * 0.6 - 0.1) | 0
+    ? base
+    : base; // keep base, randomness comes from population itself
+}
+
+calcBtn.addEventListener('click', () => {
+  const cityVal = cityInput.value.trim();
+  let population = 0, cityLabel = '';
+
+  if (cityVal && CITIES[cityVal] !== undefined) {
+    population = CITIES[cityVal];
+    cityLabel  = cityVal;
+  } else if (manualPop.value) {
+    population = parseInt(manualPop.value, 10);
+    cityLabel  = cityVal || 'твоего города';
+  } else {
+    cityInput.focus();
+    cityInput.style.borderColor = 'rgba(255,77,77,0.8)';
+    cityInput.style.boxShadow   = '0 0 16px rgba(255,77,77,0.3)';
+    setTimeout(() => { cityInput.style.borderColor = ''; cityInput.style.boxShadow = ''; }, 900);
+    return;
+  }
+
+  if (!population || population < 1) { manualPop.focus(); return; }
+
+  if (getUsed() >= MAX_FREE) {
+    hideResult();
+    document.getElementById('paywall').classList.add('visible');
+    updateAttemptsText();
+    return;
+  }
+
+  addUsed();
+  updateAttemptsText();
+
+  const emoji = isCoffeeMode ? '☕' : '🍕';
+  // Нецелый коэффициент → некруглый результат
+  const baseCoeff = isCoffeeMode ? 3 : 2;
+  const coeff     = baseCoeff + (Math.floor(Math.random() * 7) - 3) * 0.1; // 1.7–2.3 или 2.7–3.3
+  const result    = Math.round(population * coeff);
+  const unit      = isCoffeeMode ? 'чашек кофе' : 'пицц';
+
+  currentResult = result;
+  currentCity   = cityLabel;
+
+  const numEl = document.getElementById('result-number');
+  numEl.className = 'result-number' + (isCoffeeMode ? ' coffee-num' : '');
+  document.getElementById('result-label').textContent = `${unit} нужно для ${cityLabel}`;
+  document.getElementById('result-area').classList.add('visible');
+  document.getElementById('paywall').classList.remove('visible');
+
+  showEmojis(emoji, 11);
+  animateNum(numEl, result, 2000);
+  buildComparisons(result, isCoffeeMode);
+  saveHistory(cityLabel, result, isCoffeeMode);
+  renderHistory();
+  launchConfetti();
+});
+
+document.getElementById('pay-btn').addEventListener('click', () => {
+  alert('Скоро будет доступна оплата 💳\nСледи за обновлениями!');
+});
+</script>
+</body>
+</html>
